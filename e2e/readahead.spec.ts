@@ -12,7 +12,10 @@ async function geometry(page: Page) {
     const win = box(document.querySelector('[data-testid="tape"]')!);
     const cur = box(document.querySelector('[data-testid="current"]')!);
     const ahead = Array.from(document.querySelectorAll('[data-testid="ahead"]')).map(box);
-    return { win, cur, ahead };
+    const rowH = document.querySelector<HTMLElement>('.tape .unit.cur')!.offsetHeight;
+    const at = document.querySelector('.tape .w.cur .ch.at');
+    const underline = at ? box(at) : null;
+    return { win, cur, ahead, rowH, underline };
   });
 }
 
@@ -38,12 +41,14 @@ test('at a line break the text stays still; it moves up one line after the first
   let lastWasBreak = false;
   for (let i = 0; i < 60 && (breaks < 3 || moves < 1); i++) {
     const before = await geometry(page);
-    const row = (before.win.bottom - before.win.top) / 3;
+    const row = before.rowH;
     const isBreak = before.ahead[0].top - before.cur.top > 10;
     await typeChunk(page);
     await moveDone(page);
     const after = await geometry(page);
     expect(inside(after.cur, after.win), `step ${i}`).toBe(true);
+    // the underline under the letter to type is never cut off, also on the bottom line at a break
+    if (after.underline) expect(after.underline.bottom, `step ${i}`).toBeLessThanOrEqual(after.win.bottom);
     expect(near(after.cur.left, before.ahead[0].left), `step ${i}`).toBe(true);
     if (isBreak) {
       // the eyes go to the start of the next line and the text does not move under them
