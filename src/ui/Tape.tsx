@@ -23,6 +23,7 @@ export function Tape({
   next,
   cue,
   keys,
+  joins = false,
   pop,
 }: {
   done: readonly ChunkResult[];
@@ -31,6 +32,8 @@ export function Tape({
   cue: Cue;
   /** Keys warm-up: fewer chunks ahead, drawn faint, since the eyes belong on the letter and the keyboard. */
   keys: boolean;
+  /** Join words: two-word cards, with a wider gap between cards than inside one, so each pair reads as one. */
+  joins?: boolean;
   pop: { chunkId: number; text: string; id: number } | null;
 }) {
   const winRef = useRef<HTMLDivElement>(null);
@@ -96,7 +99,7 @@ export function Tape({
 
   // Each chunk and the space after it is one unit, so a line never starts with a space.
   return (
-    <div className={`tapewin${keys ? ' keys' : ''}`} ref={winRef} data-testid="tape">
+    <div className={`tapewin${keys ? ' keys' : ''}${joins ? ' joins' : ''}`} ref={winRef} data-testid="tape">
       <div className="tape" ref={tapeRef}>
         {done.map((r) => (
           <span key={r.id} className="unit">

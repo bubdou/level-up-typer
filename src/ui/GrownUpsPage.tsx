@@ -1,6 +1,6 @@
 import type { Area } from '../engine';
 import { useState } from 'react';
-import { AREAS, huntLetters, latestDiagnosis, reviewList, slowChunks } from '../engine';
+import { AREAS, CONFIG, huntLetters, joinSummary, latestDiagnosis, reviewList, slowChunks } from '../engine';
 import { lastBackupAt } from '../storage/backup';
 import type { ScreenProps } from './App';
 import { MinuteBars } from './Checkup';
@@ -30,6 +30,7 @@ export function GrownUpsPage({ profile, go }: ScreenProps) {
   const [now] = useState(() => Date.now());
   const review = reviewList(profile);
   const dueNow = review.filter((x) => x.due <= now).length;
+  const joins = joinSummary(profile);
 
   const where = (a: Area): string => {
     if (!d) return '';
@@ -147,6 +148,23 @@ export function GrownUpsPage({ profile, go }: ScreenProps) {
             {slow.length ? slow.map((c) => <span key={c} className="chip">{c}</span>) : <span className="muted">{COPY.progress.none}</span>}
           </div>
         </div>
+      </div>
+
+      <div>
+        <div className="label">{G.joinsTitle}</div>
+        <p className="note" style={{ margin: '6px 0' }}>{G.joinsNote}</p>
+        {joins.cards.length ? (
+          <div className="chips" data-testid="gu-joins">
+            {joins.cards.map((c) => (
+              <span key={c.text} className="chip">
+                {c.text} <small>{G.joinsCard(c.stops, c.rounds, CONFIG.joins.roundsToJoin)}</small>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p style={{ margin: 0 }} className="muted" data-testid="gu-joins-none">{G.joinsNone}</p>
+        )}
+        {joins.joined > 0 && <p className="note" style={{ margin: '6px 0 0' }}>{G.joinsJoined(joins.joined)}</p>}
       </div>
 
       <div>

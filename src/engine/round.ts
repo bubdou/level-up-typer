@@ -2,7 +2,7 @@ import { CONFIG } from './config';
 import type { Item, StageId, TrackId } from './content';
 import { ITEM_BY_KEY, batchCount, stageById, unlockedItems } from './content';
 import type { Rng } from './picker';
-import { dueItems, eligibleFlowItems, keysItems, pickItem, pickOne, practicedWords, reviewDue, trackPool, weakItems } from './picker';
+import { dueItems, eligibleFlowItems, keysItems, pickItem, pickOne, practicedWords, reviewDue, trackPool, weakItems, weightedPick } from './picker';
 import type { Segment, SegmentKind } from './plan';
 import { planRound } from './plan';
 import type { Cue, HandoffKind, Profile, RoundSummary } from './profile';
@@ -21,9 +21,14 @@ import {
 } from './profile';
 import type { Keystroke } from './stats';
 import { measureChunk, median } from './stats';
+import { innerJoins, joinPool, recordJoin } from './joins';
+import type { JoinJudgment } from './joins';
 
-/** How a chunk is judged. Keys: misses go to repair, nothing is slow. Flow: same, and only known words. */
-export type JudgeMode = 'keys' | 'chunks' | 'flow';
+/**
+ * How a chunk is judged. Keys: misses go to repair, nothing is slow. Flow: same, and only known words.
+ * Joins: two-word cards; misses go to repair, and the join between the two words is judged (⚡ when smooth).
+ */
+export type JudgeMode = 'keys' | 'chunks' | 'joins' | 'flow';
 
 export type Outcome = 'smooth' | 'slow' | 'error';
 
@@ -41,7 +46,10 @@ export type ChunkEvent =
       medianStart: number | null;
       /** Start below the personal median. Null when either number is missing. */
       quickStart: boolean | null;
-      /** No-stop start (⚡): see Round.handoffFor. Null when the chunk was not judged. */
+      /**
+       * No-stop start (⚡): see Round.handoffFor. Null when the chunk was not judged. On a two-word
+       * card (segment 'joins') it means the join between the two words was smooth.
+       */
       handoff: boolean | null;
     }
   | { type: 'fixed'; text: string; itemKey: string | null; segment: JudgeMode }
@@ -179,6 +187,16 @@ export class Round {
   private handoffPrimed = false;
   private handoffs = 0;
   private handoffJudged = 0;
+  /**
+   * The last letter of the chunk before this one, when it was a word in the middle of a sentence:
+   * for the join to the next word. Joins between separate items (phrases, sentences) are not used,
+   * since those two words never stand together in real text.
+   */
+  private prevEnd: { word: string; at: number } | null = null;
+  private joinsSmooth = 0;
+  private joinsJudged = 0;
+  /** Two-word cards with a smooth join in this round (they come up less often after that). */
+  private joinedHere = new Set<string>();
 
   // Catch the star. All times are typing time (activeMs), so pauses, segment names and a lost focus stop them.
   private starNextAt: number | null = null;
@@ -420,6 +438,10 @@ export class Round {
       starsShown: this.starsShown,
       starsCaught: this.starsCaught,
     };
+    if (this.joinsJudged > 0) {
+      this.summary.joinsSmooth = this.joinsSmooth;
+      this.summary.joinsJudged = this.joinsJudged;
+    }
     if (this.starsShown > 0) this.summary.starsTurnedOff = recordStars(this.p, this.starsShown, this.starsCaught);
     if (!this.challenge) this.p.rounds.push(this.summary);
     return this.summary;
@@ -475,6 +497,7 @@ export class Round {
     this.chunkInSegment = 0;
     this.segResultStart = this.results.length;
     this.handoffPrimed = false;
+    this.prevEnd = null;
     this.upcoming = [];
     this.configureGenerator(this.segments[i]);
     this.segCue = this.segMode === 'keys' ? null : cueFor(this.p, this.handoffKind(this.segMode));
@@ -504,6 +527,7 @@ export class Round {
 
   private configureGenerator(seg: Segment) {
     if (seg.kind === 'keys') return this.useKeys(seg);
+    if (seg.kind === 'joins') return this.useJoins();
     if (seg.kind === 'set') {
       const pool = (seg.items ?? []).map((k) => ITEM_BY_KEY.get(k)).filter((i): i is Item => !!i);
       return pool[0]?.track === 'flow' ? this.useFlowItems(pool) : this.useChunkPool(() => pool, false);
@@ -568,6 +592,19 @@ export class Round {
     };
   }
 
+  /** Two-word cards, the same set for the whole segment; cards not yet smooth this round come up twice as often. */
+  private useJoins() {
+    const pool = joinPool(this.p);
+    if (pool.length === 0) return this.useChunks();
+    this.segMode = 'joins';
+    const stops = (t: string) => Math.min(3, this.p.joins?.[t]?.stops ?? 0);
+    this.generate = (exclude) => {
+      const options = pool.filter((t) => !exclude.has(t));
+      const text = weightedPick(this.rng, options.length ? options : pool, (t) => (1 + stops(t)) * (this.joinedHere.has(t) ? 1 : 2))!;
+      return { text, itemKey: null, mode: 'joins' };
+    };
+  }
+
   private useFlowItems(pool: Item[]) {
     this.segMode = 'flow';
     this.generate = (exclude) => {
@@ -612,9 +649,11 @@ export class Round {
     const medianStart = base.start;
     const slow = entry.mode === 'chunks' && clean && this.isSlow(start, perKey);
     const outcome: Outcome = !clean ? 'error' : slow ? 'slow' : 'smooth';
-    const handoff = this.handoffFor(entry, outcome, start, base.perKey);
+    const joinSmooth = this.measureJoins(entry, clean && !m.away, start);
+    const handoff = entry.mode === 'joins' ? (outcome === 'smooth' ? joinSmooth : null) : this.handoffFor(entry, outcome, start, base.perKey);
     this.handoffPrimed = false;
-    if (handoff !== null) {
+    this.prevEnd = clean && !m.away && entry.sentence && !entry.sentence.last ? this.lastLetter(entry.text) : null;
+    if (handoff !== null && entry.mode !== 'joins') {
       addHandoff(this.p, this.handoffKind(entry.mode), handoff);
       this.handoffJudged++;
       if (handoff) this.handoffs++;
@@ -661,7 +700,46 @@ export class Round {
   }
 
   private handoffKind(mode: JudgeMode): HandoffKind {
-    return mode === 'flow' ? 'flow' : 'chunks';
+    return mode === 'flow' || mode === 'joins' ? 'flow' : 'chunks';
+  }
+
+  /** The last word of a chunk and when its last letter was typed. */
+  private lastLetter(text: string): { word: string; at: number } | null {
+    const last = text.length - 1;
+    const hit = this.strokes.find((s) => s.correct && s.index === last);
+    return hit ? { word: text.slice(text.lastIndexOf(' ') + 1), at: hit.t } : null;
+  }
+
+  /**
+   * Joins between words (two-word cards). In Flow: the join from the word before in the same sentence
+   * (when it was smooth, with no repair or pause between) and the joins inside this chunk. On a
+   * card: the join inside it. Only for a clean chunk, so both words went fine; a word that starts with
+   * a key the learner is still finding is left to the Keys warm-up. Returns whether a card's join was
+   * smooth (null when it was not judged).
+   */
+  private measureJoins(entry: Entry, ok: boolean, start: number | null): boolean | null {
+    if (!ok || (entry.mode !== 'flow' && entry.mode !== 'joins')) return null;
+    const roundId = this.challenge ? null : this.id;
+    const wall = this.wall();
+    const found: { a: string; b: string; ms: number }[] = [];
+    if (entry.mode === 'flow' && this.handoffPrimed && this.prevEnd && start !== null && this.strokes.length) {
+      const first = entry.text.split(' ')[0];
+      found.push({ a: this.prevEnd.word, b: first, ms: this.strokes[0].t - this.prevEnd.at });
+    }
+    found.push(...innerJoins(entry.text, this.strokes));
+    let card: JoinJudgment | null = null;
+    for (const j of found) {
+      if (letterState(this.p, j.b[0]) === 'hunt') continue;
+      const res = recordJoin(this.p, j.a, j.b, j.ms, roundId, wall, entry.mode === 'joins');
+      if (entry.mode === 'joins') card = res;
+    }
+    if (entry.mode !== 'joins' || card === null) return null;
+    this.joinsJudged++;
+    if (card === 'smooth') {
+      this.joinsSmooth++;
+      this.joinedHere.add(entry.text);
+    }
+    return card === 'smooth';
   }
 
   /**

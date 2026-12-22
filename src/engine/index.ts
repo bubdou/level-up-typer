@@ -8,3 +8,4 @@ export * from './round';
 export * from './stats';
 export * from './testRun';
 export * from './diagnose';
+export * from './joins';

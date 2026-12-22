@@ -332,6 +332,7 @@ select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid
 .tape .w.cue-soft { color: var(--ink); }
 .tape .w.cue-strong { color: var(--ink); text-decoration: underline dotted color-mix(in srgb, var(--muted) 70%, transparent); text-decoration-thickness: 2px; text-underline-offset: .2em; }
 .tapewin.keys .w.later { opacity: .45; }
+.tapewin.joins .unit { margin-right: 1.1em; }
 .tape .w .mk { position: absolute; left: 50%; top: -.55em; transform: translateX(-50%); font-family: var(--font-ui); font-size: 14px; font-weight: 600; white-space: nowrap; line-height: 1; display: inline-flex; gap: 2px; }
 .mk .good { color: var(--good); } .mk .slow { color: var(--slow); } .mk .bad { color: var(--bad); } .mk .zap { color: var(--slow); }
 .handoffline { font-size: 14px; color: var(--muted); } .handoffline::first-letter { color: var(--slow); }
