@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { open, testStep } from './helpers';
+import { freezeClock, open, testStep } from './helpers';
 
 async function oneTest(page: import('@playwright/test').Page, keys = 40) {
   await page.keyboard.press('t');
@@ -48,8 +48,11 @@ test('backup: save a file, reset, load it back', async ({ page }) => {
 
 test('check-up: a test with stops between words gives that goal; Practice this, home, grown-ups', async ({ page }) => {
   await open(page);
+  // Typing time must not depend on how fast the browser runs: on a slow one, real time leaking into
+  // the clock ended the test before it had the 25 word joins a check-up needs.
+  await freezeClock(page);
   await page.keyboard.press('t');
-  for (let i = 0; i < 160 && (await page.getByTestId('test').count()); i++) {
+  for (let i = 0; i < 180; i++) {
     const expected = (await page.getByTestId('test').getAttribute('data-expected'))!;
     await page.keyboard.press(expected === ' ' ? 'Space' : expected);
     // a stop after each space, before the next word

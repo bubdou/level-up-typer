@@ -47,13 +47,14 @@ export function Practice({
   const [pop, setPop] = useState<{ text: string; until: number; id: number; chunkId: number } | null>(null);
   const [bubbles, setBubbles] = useState<{ text: string; level: boolean; from: number; until: number }[]>([]);
   const [keysToFind] = useState(() => keysLetters(profile));
-  const [now, setNow] = useState(() => performance.now());
+  // An object, not the bare number: a key in the same millisecond as the last tick must still redraw.
+  const [{ now }, setNow] = useState(() => ({ now: performance.now() }));
   const [ime, setIme] = useState(false);
   const [caps, setCaps] = useState(false);
   const [errAt, setErrAt] = useState<{ tick: number; pos: number; seq: number; key: string; at: number } | null>(null);
   const [starPop, setStarPop] = useState<{ x: number; until: number } | null>(null);
   const endedRef = useRef(false);
-  const rerender = () => setNow(performance.now());
+  const rerender = () => setNow({ now: performance.now() });
 
   /** `toHome`: the Home button. The round is saved as usual, then Home instead of the summary. */
   const end = (toHome = false) => {
