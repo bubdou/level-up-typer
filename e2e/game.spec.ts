@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { LETTER_PAIRS } from '../src/data/wordlists';
-import { editProfile, freezeClock, open, practiceStep, testStep, typeChunk } from './helpers';
+import { editProfile, freezeClock, open, practiceState, practiceStep, testStep, typeChunk, wrongFor } from './helpers';
 
 const xpText = (page: Page) => page.getByTestId('level').getByTestId('xp');
 
@@ -223,4 +223,74 @@ test('after 3 tests, a gold line shows the usual pace; beating it says so (M2b)'
   await page.getByRole('button', { name: 'Home', exact: true }).click();
   await page.keyboard.press('t');
   await expect(page.getByTestId('pace-key')).toHaveCount(0);
+});
+
+/** Swap Web Audio for a recorder: each sound's first note lands in window.__notes. */
+async function recordSounds(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __notes: number[]; AudioContext: unknown; webkitAudioContext: unknown };
+    w.__notes = [];
+    class FakeParam {
+      setValueAtTime(v: number) { this.v = v; return this; }
+      exponentialRampToValueAtTime() { return this; }
+      v = 0;
+    }
+    class FakeNode {
+      frequency = new FakeParam();
+      gain = new FakeParam();
+      type = 'sine';
+      connect(n: unknown) { return n; }
+      start() { w.__notes.push(this.frequency.v); }
+      stop() {}
+    }
+    class FakeContext {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      resume() { return Promise.resolve(); }
+      createOscillator() { return new FakeNode(); }
+      createGain() { return new FakeNode(); }
+    }
+    w.AudioContext = FakeContext;
+    w.webkitAudioContext = FakeContext;
+  });
+}
+const notes = (page: Page) => page.evaluate(() => (window as unknown as { __notes: number[] }).__notes.splice(0));
+
+test('sounds: a soft tap for a wrong key, no key clicks unless switched on, a chime when a test ends', async ({ page }) => {
+  await recordSounds(page);
+  await open(page);
+  await freezeClock(page);
+  await page.keyboard.press('Enter');
+  const st = (await practiceState(page))!;
+  await page.keyboard.press(st.expected === ' ' ? 'Space' : st.expected);
+  expect(await notes(page)).toEqual([]);
+  const next = (await practiceState(page))!.expected;
+  await page.keyboard.press(wrongFor(next));
+  expect(await notes(page)).toEqual([220]);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByLabel('Key clicks')).not.toBeChecked();
+  await page.getByLabel('Key clicks').check();
+  await page.getByLabel('Sounds').uncheck();
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await notes(page);
+  await page.keyboard.press('t');
+  await testStep(page, 0);
+  expect(await notes(page)).toEqual([1400]);
+  await page.keyboard.press(wrongFor((await page.getByTestId('test').getAttribute('data-expected'))!));
+  expect(await notes(page)).toEqual([]);
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Sounds').check();
+  await page.getByLabel('Key clicks').uncheck();
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.keyboard.press('t');
+  await testStep(page, 0);
+  await page.clock.runFor(61_000);
+  await expect(page.getByTestId('test-result')).toBeVisible();
+  expect(await notes(page)).toEqual([587, 784, 988]);
 });

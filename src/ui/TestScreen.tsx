@@ -3,6 +3,7 @@ import { TestRun, compareTest, saveTest } from '../engine';
 import { paceChars, usualPace } from '../game';
 import type { ScreenProps } from './App';
 import { COPY, fmtClock } from './copy';
+import { playSound, primeSound } from './sounds';
 import { hasCommandModifier, isImeKey, onControl, useKeydown, useLeave } from './keys';
 
 const AHEAD = 400;
@@ -23,6 +24,7 @@ export function TestScreen({ profile, go, changed, game, minutes }: ScreenProps 
   const finish = () => {
     if (doneRef.current) return;
     doneRef.current = true;
+    if (game.settings.sounds) playSound('done');
     const missed = run.topMissed();
     const record = saveTest(profile, run);
     changed({ now: true });
@@ -63,7 +65,10 @@ export function TestScreen({ profile, go, changed, game, minutes }: ScreenProps 
     setIme(false);
     const now = performance.now();
     const pos = run.pos;
+    if (game.settings.sounds || game.settings.keyClicks) primeSound();
     const res = run.key(e.key, now);
+    if (res === 'wrong' && game.settings.sounds) playSound('wrong');
+    if (res === 'correct' && game.settings.keyClicks) playSound('click');
     if (res === 'wrong') setErrAt({ pos, tick: run.errorTick });
     if (run.finished) finish();
     else rerender();

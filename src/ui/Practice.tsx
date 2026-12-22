@@ -9,7 +9,7 @@ import { COPY, fmtClock, unlockName } from './copy';
 import { GameIcon } from './GameParts';
 import { Keyboard } from './Keyboard';
 import { fingerLine, wrongLine } from './keyboardLayout';
-import { playSound } from './sounds';
+import { playSound, primeSound } from './sounds';
 import { Tape } from './Tape';
 import { hasCommandModifier, isImeKey, useKeydown, useLeave } from './keys';
 
@@ -64,10 +64,12 @@ export function Practice({
     changed({ now: true });
     if (challenge) {
       if (!summary) return go({ name: 'collection' });
+      if (game.settings.sounds && !toHome) playSound('done');
       const result = finishChallenge(game, challenge.set, summary, scorer, timeUp);
       updateGame(() => {});
       return go(toHome ? { name: 'home' } : { name: 'challengeResult', challenge, summary, result });
     }
+    if (summary && game.settings.sounds && !toHome) playSound('done');
     const points = summary ? finishRound(game, profile, summary, scorer, Date.now()) : null;
     if (points) updateGame(() => {});
     go(summary && !toHome ? { name: 'summary', summary, points } : { name: 'home' });
@@ -153,7 +155,10 @@ export function Practice({
       return;
     }
     const before = round.view(now);
+    if (game.settings.sounds || game.settings.keyClicks) primeSound();
     const res = round.key(e.key, now);
+    if (res === 'wrong' && game.settings.sounds) playSound('wrong');
+    if ((res === 'correct' || res === 'done' || res === 'echo') && game.settings.keyClicks) playSound('click');
     if (res === 'wrong') setErrAt({ tick: before.errorTick + 1, pos: before.pos, seq: before.seq, key: e.key.toLowerCase(), at: now });
     if (res === 'done') {
       changed();

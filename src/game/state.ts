@@ -48,6 +48,8 @@ export interface GameSettings {
   /** The usual-pace line in tests. */
   paceLine: boolean;
   sounds: boolean;
+  /** A quiet tick on each right key. Off by default. */
+  keyClicks: boolean;
   animations: boolean;
   weekGoalDays: number;
 }
@@ -85,7 +87,7 @@ export function newGameState(): GameState {
     medals: {},
     keyFinder: {},
     headStart: null,
-    settings: { look: 'classic', paceLine: true, sounds: true, animations: true, weekGoalDays: GAME_CONFIG.weekGoalDaysDefault },
+    settings: { look: 'classic', paceLine: true, sounds: true, keyClicks: false, animations: true, weekGoalDays: GAME_CONFIG.weekGoalDaysDefault },
   };
 }
 

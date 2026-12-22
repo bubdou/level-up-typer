@@ -182,6 +182,7 @@ export const COPY = {
     paceLine: 'Usual-pace line in tests',
     lookLocked: (name: string, level: number) => `${name} (level ${level})`,
     sounds: 'Sounds',
+    keyClicks: 'Key clicks',
     animations: 'Animations',
     weekGoal: 'Week goal',
     weekGoalDays: (n: number) => `${n} days a week`,
