@@ -107,6 +107,10 @@ export function SettingsPage({ profile, go, changed, update, game, updateGame }:
         {COPY.settings.sounds}
         <input id="sounds" type="checkbox" checked={gs.sounds} onChange={(e) => updateGame((g) => (g.settings.sounds = e.target.checked))} />
       </label>
+      <label htmlFor="clicks">
+        {COPY.settings.keyClicks}
+        <input id="clicks" type="checkbox" checked={gs.keyClicks} onChange={(e) => updateGame((g) => (g.settings.keyClicks = e.target.checked))} />
+      </label>
       <label htmlFor="anim">
         {COPY.settings.animations}
         <input id="anim" type="checkbox" checked={gs.animations} onChange={(e) => updateGame((g) => (g.settings.animations = e.target.checked))} />
