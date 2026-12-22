@@ -2,6 +2,7 @@ import { CONFIG } from './config';
 import type { Item, TrackId } from './content';
 import { ITEM_BY_KEY, STAGES, TRACK_ITEMS, unlockedItems } from './content';
 import type { Profile } from './profile';
+import { followedGoal } from './profile';
 
 export type Rng = () => number;
 
@@ -42,7 +43,11 @@ export function weakItems(p: Profile, tracks: readonly TrackId[]): Item[] {
 export function itemWeight(p: Profile, item: Item, hunt: ReadonlySet<string>): number {
   const r = p.items[item.key];
   let w = 1;
-  if (r?.weak && !r.mastered) w *= CONFIG.weightWeak;
+  if (r?.weak && !r.mastered) {
+    w *= CONFIG.weightWeak;
+    const focus = followedGoal(p)?.area;
+    if (focus === 'slow' || focus === 'wrong') w *= CONFIG.checkup.focusWeakBoost;
+  }
   if ([...item.text].some((c) => hunt.has(c))) w *= CONFIG.weightHunt;
   if (r?.mastered) w *= CONFIG.weightMastered;
   return w;
@@ -76,4 +81,24 @@ export function keysItems(letters: readonly string[]): Item[] {
   return STAGES.filter((s) => s.track !== 'flow')
     .flatMap((s) => TRACK_ITEMS[s.track].filter((i) => i.stage === s.id))
     .filter((i) => i.text.length <= 4 && [...i.text].some((c) => set.has(c)));
+}
+
+/** When a review step is due, counted from `now`. */
+export const reviewDue = (now: number, step: number): number => now + CONFIG.reviewDays[step] * 86_400_000 - CONFIG.reviewSlackMs;
+
+/** Chunks and words due for review across days, most overdue first. */
+export function dueItems(p: Profile, now: number, tracks: readonly TrackId[] = ['chunks', 'words']): Item[] {
+  return Object.entries(p.items)
+    .filter(([, r]) => r.review && r.review.due <= now)
+    .sort((a, b) => a[1].review!.due - b[1].review!.due)
+    .map(([k]) => ITEM_BY_KEY.get(k))
+    .filter((i): i is Item => !!i && tracks.includes(i.track));
+}
+
+/** Everything on the review list with its due time, soonest first (for the grown-ups page). */
+export function reviewList(p: Profile): { text: string; due: number; step: number }[] {
+  return Object.entries(p.items)
+    .filter(([, r]) => r.review)
+    .map(([k, r]) => ({ text: ITEM_BY_KEY.get(k)?.text ?? k.slice(k.indexOf(':') + 1), due: r.review!.due, step: r.review!.step }))
+    .sort((a, b) => a.due - b.due);
 }

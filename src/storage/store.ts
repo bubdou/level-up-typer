@@ -16,7 +16,8 @@ function store() {
   return idb;
 }
 
-function migrate(raw: unknown): Profile {
+/** Fills in fields added since the profile was saved. Unknown or damaged data gives a fresh profile. */
+export function migrateProfile(raw: unknown): Profile {
   const fresh = newProfile();
   if (!raw || typeof raw !== 'object' || (raw as Profile).version !== 1) return fresh;
   const p = raw as Profile;
@@ -35,13 +36,13 @@ function migrate(raw: unknown): Profile {
 export async function loadProfile(): Promise<Profile> {
   try {
     const v = await get(KEY, store());
-    if (v) return migrate(v);
+    if (v) return migrateProfile(v);
   } catch {
     // fall through to localStorage
   }
   try {
     const s = localStorage.getItem(LS_KEY);
-    if (s) return migrate(JSON.parse(s));
+    if (s) return migrateProfile(JSON.parse(s));
   } catch {
     // ignore
   }
@@ -144,6 +145,31 @@ export async function requestPersistence(): Promise<boolean> {
   try {
     if (navigator.storage?.persisted && (await navigator.storage.persisted())) return true;
     return (await navigator.storage?.persist?.()) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+/** Keep a copy of something under its own key (used before a backup replaces the data). */
+export async function stash(key: string, value: unknown): Promise<void> {
+  const copy = JSON.parse(JSON.stringify(value)) as unknown;
+  try {
+    await set(key, copy, store());
+    return;
+  } catch {
+    // fall back
+  }
+  try {
+    localStorage.setItem(`level-up-typer:${key}`, JSON.stringify(copy));
+  } catch {
+    // nothing else we can do
+  }
+}
+
+/** True when the browser has promised not to clear our data on its own. */
+export async function isPersisted(): Promise<boolean> {
+  try {
+    return (await navigator.storage?.persisted?.()) ?? false;
   } catch {
     return false;
   }

@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import type { TestComparison, TestRecord } from '../engine';
+import type { CheckupReport, TestComparison, TestRecord } from '../engine';
+import { emptyCheckup, pendingTests } from '../engine';
+import { CheckupCard } from './Checkup';
 import type { ScreenProps } from './App';
 import { ProgressChart } from './Chart';
 import { COPY } from './copy';
@@ -11,9 +13,11 @@ interface Props {
   missed: string[];
   /** The usual pace the test ran against, if the line was shown. */
   pace?: number | null;
+  /** The check-up made from this test (and any earlier unreported ones), if there was enough data. */
+  checkup?: CheckupReport | null;
 }
 
-export function TestResult({ profile, go, record, comparison, missed, pace = null }: ScreenProps & Props) {
+export function TestResult({ profile, go, update, record, comparison, missed, pace = null, checkup = null }: ScreenProps & Props) {
   const [minutes, setMinutes] = useState(record.minutes);
   useKeydown((e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || onControl(e)) return;
@@ -26,6 +30,9 @@ export function TestResult({ profile, go, record, comparison, missed, pace = nul
     }
   });
   const prev = comparison.previous;
+  const following = !!profile.checkup?.follow;
+  const setFollow = (on: boolean) => update((p) => ((p.checkup ??= emptyCheckup()).follow = on));
+  const waiting = !checkup && pendingTests(profile).some((t) => t.id === record.id);
   return (
     <section className="panel sum" data-testid="test-result">
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -47,6 +54,22 @@ export function TestResult({ profile, go, record, comparison, missed, pace = nul
         </div>
         {missed.some((c) => c !== ' ') && <p className="note">{COPY.test.missedNote}</p>}
       </div>
+      {checkup && (
+        <CheckupCard
+          report={checkup}
+          following={following}
+          onPractice={() => {
+            setFollow(true);
+            go({ name: 'practice' });
+          }}
+          onMixed={() => {
+            setFollow(false);
+            go({ name: 'practice' });
+          }}
+          onGrownUps={() => go({ name: 'grownups' })}
+        />
+      )}
+      {waiting && <p className="note" style={{ margin: 0 }} data-testid="checkup-wait">{COPY.checkup.needMore}</p>}
       <ProgressChart tests={profile.tests} minutes={minutes} onMinutes={setMinutes} small />
       <div className="row">
         <button className="btn" onClick={() => go({ name: 'home' })}>{COPY.test.done}</button>

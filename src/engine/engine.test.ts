@@ -13,7 +13,9 @@ import {
   compareTest,
   hasOlderPoolTests,
   huntLetters,
+  dueItems,
   itemKey,
+  reviewList,
   keyboardLevel,
   knownShare,
   letterState,
@@ -1252,5 +1254,63 @@ describe('catch the star (Keys warm-up)', () => {
 describe('first-run cards', () => {
   it('a new profile has not seen them', () => {
     expect(newProfile().seenBasics).toBe(false);
+  });
+});
+
+describe('review across days', () => {
+  const DAY = 86_400_000;
+  const day0 = Date.parse('2026-12-01T17:00:00Z');
+
+  it('a missed chunk goes on the list for the next day, then steps 3, 7, 14 days, then leaves', () => {
+    const p = withBaseline(newProfile());
+    let r = roundOf(p, { wall: day0 });
+    typeCurrent(r, 0, { wrong: true });
+    const missed = Object.entries(p.items).find(([, rec]) => rec.review)!;
+    expect(missed).toBeDefined();
+    const [k, rec] = missed;
+    expect(rec.review!.step).toBe(0);
+    expect(rec.review!.due).toBe(day0 + DAY - CONFIG.reviewSlackMs);
+
+    // Next day it is among the first chunks of a round
+    let wall = day0 + DAY;
+    expect(dueItems(p, wall).map((i) => i.key)).toContain(k);
+    r = roundOf(p, { wall });
+    let seen = false;
+    let t = 0;
+    for (let i = 0; i < 6 && !seen; i++) {
+      if (r.view(t).text === ITEM_TEXT(k)) seen = true;
+      t = typeCurrent(r, t);
+    }
+    expect(seen).toBe(true);
+    expect(p.items[k].review!.step).toBe(1);
+    expect(p.items[k].review!.due).toBe(wall + 3 * DAY - CONFIG.reviewSlackMs);
+
+    // Clean on the later days moves it on and finally off the list
+    for (const step of [2, 3]) {
+      wall = p.items[k].review!.due;
+      r = roundOf(p, { wall });
+      t = 0;
+      for (let i = 0; i < 6 && p.items[k].review?.step !== step; i++) t = typeCurrent(r, t);
+      expect(p.items[k].review!.step).toBe(step);
+    }
+    wall = p.items[k].review!.due;
+    r = roundOf(p, { wall });
+    t = 0;
+    for (let i = 0; i < 6 && p.items[k].review; i++) t = typeCurrent(r, t);
+    expect(p.items[k].review).toBeUndefined();
+  });
+
+  it('a clean encounter before the due day changes nothing; a miss starts over', () => {
+    const p = withBaseline(newProfile());
+    const k = itemKey('common', 'the');
+    p.items[k] = { history: [], seen: 3, smoothRounds: [], mastered: true, weak: false, review: { step: 2, due: day0 + 5 * DAY } };
+    expect(dueItems(p, day0)).toHaveLength(0);
+    expect(reviewList(p)[0]).toEqual({ text: 'the', due: day0 + 5 * DAY, step: 2 });
+    // due: mastered items come back too
+    expect(dueItems(p, day0 + 5 * DAY).map((i) => i.text)).toEqual(['the']);
+    const r = roundOf(p, { wall: day0 + 5 * DAY });
+    expect(r.view(0).text).toBe('the');
+    typeCurrent(r, 0, { wrong: true });
+    expect(p.items[k].review).toEqual({ step: 0, due: day0 + 6 * DAY - CONFIG.reviewSlackMs });
   });
 });

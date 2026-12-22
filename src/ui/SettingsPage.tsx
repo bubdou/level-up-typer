@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { HintMode } from '../engine';
 import { CONFIG, newProfile } from '../engine';
 import type { LookId } from '../game';
 import { GAME_CONFIG, levelOf, lookUnlocked, newGameState } from '../game';
+import type { ParsedBackup } from '../storage/backup';
+import { downloadBackup, lastBackupAt, makeBackup, markBackedUp, parseBackup } from '../storage/backup';
+import { isPersisted, stash } from '../storage/store';
 import type { ScreenProps } from './App';
-import { COPY } from './copy';
+import { COPY, fmtDay } from './copy';
 import { onControl, useKeydown } from './keys';
 
 export function SettingsPage({ profile, go, changed, update, game, updateGame }: ScreenProps) {
@@ -14,6 +17,50 @@ export function SettingsPage({ profile, go, changed, update, game, updateGame }:
     if (onControl(e)) return;
     if (e.key === 'Escape') go({ name: 'home' });
   });
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [lastBackup, setLastBackup] = useState(lastBackupAt);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [found, setFound] = useState<ParsedBackup | null>(null);
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  useEffect(() => {
+    void isPersisted().then(setPersisted);
+  }, []);
+
+  const saveBackup = () => {
+    const file = makeBackup(profile, game);
+    downloadBackup(file);
+    markBackedUp(file.exportedAt);
+    setLastBackup(file.exportedAt);
+    setFound(null);
+    setBackupMsg(COPY.settings.backupSaved);
+  };
+
+  const pickFile = async (f: File | undefined) => {
+    setFound(null);
+    if (!f) return;
+    const res = parseBackup(await f.text());
+    if (res.ok) {
+      setFound(res.backup);
+      setBackupMsg(null);
+    } else setBackupMsg(COPY.settings.backupErrors[res.reason]);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const loadFound = async () => {
+    if (!found) return;
+    // The data being replaced is kept aside first, so a wrong file never loses the only copy.
+    await stash('before-backup-load', { at: new Date().toISOString(), profile, game });
+    const replace = <T extends object>(target: T, src: T) => {
+      for (const k of Object.keys(target)) delete (target as Record<string, unknown>)[k];
+      Object.assign(target, src);
+    };
+    update((p) => replace(p, found.profile));
+    updateGame((g) => replace(g, found.game));
+    changed({ now: true });
+    setFound(null);
+    setBackupMsg(COPY.settings.backupLoaded);
+  };
+
   const s = profile.settings;
   const gs = game.settings;
   const level = levelOf(game.xp);
@@ -83,7 +130,37 @@ export function SettingsPage({ profile, go, changed, update, game, updateGame }:
         <button className="btn ghost" onClick={reset}>{armed ? COPY.settings.resetConfirm : COPY.settings.reset}</button>
         {cleared && <span className="note">{COPY.settings.resetDone}</span>}
       </div>
-      <p className="note">{COPY.settings.storageNote}</p>
+      <div data-testid="backup">
+        <div className="label">{COPY.settings.backupTitle}</div>
+        <p className="note">{COPY.settings.backupNote}</p>
+        <p className="note" data-testid="backup-last">
+          {lastBackup ? COPY.settings.backupLast(fmtDay(lastBackup)) : COPY.settings.backupNever}{' '}
+          {persisted === true && COPY.settings.backupSafe}
+          {persisted === false && COPY.settings.backupMayClear}
+        </p>
+        <div className="row">
+          <button className="btn ghost" onClick={saveBackup} data-testid="backup-save">{COPY.settings.backupSave}</button>
+          <button className="btn ghost" onClick={() => fileRef.current?.click()} data-testid="backup-load">{COPY.settings.backupLoad}</button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            data-testid="backup-file"
+            onChange={(e) => void pickFile(e.target.files?.[0])}
+          />
+        </div>
+        {found && (
+          <div className="card" data-testid="backup-found" style={{ marginTop: 8 }}>
+            <p style={{ marginTop: 0 }}>{COPY.settings.backupFound(found.exportedAt ? fmtDay(found.exportedAt) : '?', found.rounds, found.tests)}</p>
+            <div className="row">
+              <button className="btn" onClick={() => void loadFound()} data-testid="backup-replace">{COPY.settings.backupReplace}</button>
+              <button className="btn ghost" onClick={() => setFound(null)}>{COPY.settings.backupCancel}</button>
+            </div>
+          </div>
+        )}
+        {backupMsg && <p className="note" data-testid="backup-msg">{backupMsg}</p>}
+      </div>
       <div>
         <div className="label">{COPY.settings.aboutTitle}</div>
         <ul className="about">{COPY.settings.about.map((a) => <li key={a}>{a}</li>)}</ul>

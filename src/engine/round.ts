@@ -2,7 +2,7 @@ import { CONFIG } from './config';
 import type { Item, StageId, TrackId } from './content';
 import { ITEM_BY_KEY, batchCount, stageById, unlockedItems } from './content';
 import type { Rng } from './picker';
-import { eligibleFlowItems, keysItems, pickItem, pickOne, practicedWords, trackPool, weakItems } from './picker';
+import { dueItems, eligibleFlowItems, keysItems, pickItem, pickOne, practicedWords, reviewDue, trackPool, weakItems } from './picker';
 import type { Segment, SegmentKind } from './plan';
 import { planRound } from './plan';
 import type { Cue, HandoffKind, Profile, RoundSummary } from './profile';
@@ -215,6 +215,8 @@ export class Round {
   private hunt: Set<string>;
   private huntAtStart: string[];
   private keysLetters: string[];
+  /** Review-across-days items already put in this round. */
+  private reviewShown = new Set<string>();
 
   readonly results: ChunkResult[] = [];
   private fixed: string[] = [];
@@ -547,7 +549,12 @@ export class Round {
       let item: Item | undefined;
       if (reviewWeak && this.openingPicks < CONFIG.crossRoundOpeningChunks) {
         this.openingPicks++;
-        if (this.rng() < CONFIG.crossRoundWeakShare) {
+        // Review across days first: due items, most overdue first, every other chunk.
+        if (this.reviewShown.size < CONFIG.reviewMaxPerRound && this.openingPicks % 2 === 1) {
+          item = dueItems(this.p, this.wall()).find((i) => !this.reviewShown.has(i.key) && !exclude.has(i.text));
+          if (item) this.reviewShown.add(item.key);
+        }
+        if (!item && this.rng() < CONFIG.crossRoundWeakShare) {
           item = pickOne(this.rng, weakItems(this.p, ['chunks', 'words']).filter((i) => !exclude.has(i.text)));
         }
       }
@@ -681,11 +688,20 @@ export class Round {
     rec.seen++;
     rec.history.push({ start, perKey, clean: outcome !== 'error', slow: outcome === 'slow', at: this.wall() });
     if (rec.history.length > CONFIG.itemHistory) rec.history.splice(0, rec.history.length - CONFIG.itemHistory);
+    const wall = this.wall();
     if (outcome !== 'smooth') {
       rec.smoothRounds = [];
       rec.mastered = false;
       rec.weak = true;
+      // On the review list from the start: back tomorrow.
+      rec.review = { step: 0, due: reviewDue(wall, 0) };
       return;
+    }
+    // A clean, quick encounter on or after its day moves a review on; before its day it changes nothing.
+    if (rec.review && rec.review.due <= wall) {
+      const step = rec.review.step + 1;
+      if (step >= CONFIG.reviewDays.length) delete rec.review;
+      else rec.review = { step, due: reviewDue(wall, step) };
     }
     const fixedAt = this.fixedAt.get(key);
     const tooSoon = fixedAt !== undefined && n - fixedAt - 1 <= CONFIG.masteryIgnoreAfterFix;

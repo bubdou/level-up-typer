@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { TestRun, compareTest, saveTest } from '../engine';
+import { TestRun, compareTest, huntLetters, saveTest, updateCheckup } from '../engine';
 import { paceChars, usualPace } from '../game';
 import type { ScreenProps } from './App';
 import { COPY, fmtClock } from './copy';
@@ -12,14 +12,15 @@ export function TestScreen({ profile, go, changed, game, minutes }: ScreenProps 
   const [run] = useState(() => new TestRun(minutes));
   // The usual-pace line: the average of the last 3 tests of this length, taken before this one.
   const [pace] = useState(() => (game.settings.paceLine ? usualPace(profile.tests, minutes) : null));
-  const [now, setNow] = useState(() => performance.now());
+  // An object, not the bare number: a key in the same millisecond as the last tick must still redraw.
+  const [{ now }, setNow] = useState(() => ({ now: performance.now() }));
   const [ime, setIme] = useState(false);
   const [caps, setCaps] = useState(false);
   const [errAt, setErrAt] = useState<{ pos: number; tick: number } | null>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const doneRef = useRef(false);
-  const rerender = () => setNow(performance.now());
+  const rerender = () => setNow({ now: performance.now() });
 
   const finish = () => {
     if (doneRef.current) return;
@@ -27,8 +28,9 @@ export function TestScreen({ profile, go, changed, game, minutes }: ScreenProps 
     if (game.settings.sounds) playSound('done');
     const missed = run.topMissed();
     const record = saveTest(profile, run);
+    const checkup = updateCheckup(profile, huntLetters(profile));
     changed({ now: true });
-    go({ name: 'testResult', record, comparison: compareTest(profile.tests, record), missed, pace });
+    go({ name: 'testResult', record, comparison: compareTest(profile.tests, record), missed, pace, checkup });
   };
 
   useEffect(() => {

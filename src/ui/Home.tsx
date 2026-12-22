@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { StageId } from '../engine';
-import { STAGES, keysLetters, lastTest, planRound, shouldNudgeTest, todayStats } from '../engine';
+import { STAGES, emptyCheckup, keysLetters, lastTest, planRound, shouldNudgeTest, todayStats } from '../engine';
 import { GAME_CONFIG, collectionTotal, masteredCount } from '../game';
 import type { ScreenProps } from './App';
 import { LevelBlock, WeekDots } from './GameParts';
@@ -48,6 +48,9 @@ export function Home({ profile, go, update, game }: ScreenProps) {
   const segName = (k: string, stage?: StageId) => (k === 'chosen' ? COPY.stages[stage!] : COPY.segments[k]);
   const planText = COPY.home.plan(plan.map((p) => `${segName(p.kind, p.stage)} ${fmtDuration(p.ms)}`));
   const choose = (id: StageId | null) => update((p) => (p.settings.choose = id));
+  const goal = profile.checkup?.goal ?? null;
+  const following = !!profile.checkup?.follow;
+  const setFollow = (on: boolean) => update((p) => ((p.checkup ??= emptyCheckup()).follow = on));
 
   return (
     <section className="panel home">
@@ -73,6 +76,18 @@ export function Home({ profile, go, update, game }: ScreenProps) {
             {s.choose ? `${COPY.home.youChose} ` : plan[0]?.kind === 'keys' ? `${COPY.home.keysBecause(keys)} ` : `${COPY.home.noKeys} `}
             {COPY.home.total(fmtDuration(total))}
           </p>
+          {goal && !s.choose && (
+            <p className="note" style={{ margin: 0 }} data-testid="home-goal">
+              {following ? (
+                <>
+                  {COPY.checkup.homeFollowing(COPY.checkup.goals[goal.area])}{' '}
+                  <button className="linkbtn" onClick={() => setFollow(false)}>{COPY.checkup.homeMixed}</button>
+                </>
+              ) : (
+                <button className="linkbtn accent" onClick={() => setFollow(true)}>{COPY.checkup.homeOffer(COPY.checkup.goals[goal.area])}</button>
+              )}
+            </p>
+          )}
           <div className="row">
             <button className="btn" onClick={() => go({ name: 'practice' })}>{COPY.home.start}</button>
             <span className="note">{COPY.home.orEnter}</span>

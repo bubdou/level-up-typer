@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Profile, RoundSummary, TestComparison, TestRecord } from '../engine';
+import type { CheckupReport, Profile, RoundSummary, TestComparison, TestRecord } from '../engine';
 import type { ChallengeResult, GameState, RoundPoints } from '../game';
 import { applyHeadStart, lookUnlocked, levelOf, newGameState, syncEverMastered } from '../game';
 import { flush, loadGame, loadProfile, requestPersistence, saveGame, saveProfile, saveSoon } from '../storage/store';
@@ -7,6 +7,7 @@ import { Basics } from './Basics';
 import { ChallengeResultPage } from './ChallengeResult';
 import { CollectionPage } from './CollectionPage';
 import { COPY } from './copy';
+import { GrownUpsPage } from './GrownUpsPage';
 import { Home } from './Home';
 import { PowerUpsPage } from './PowerUpsPage';
 import { Practice } from './Practice';
@@ -24,7 +25,8 @@ export type Screen =
   | { name: 'summary'; summary: RoundSummary; points: RoundPoints | null }
   | { name: 'test'; minutes: number }
   | { name: 'testStopped'; minutes: number }
-  | { name: 'testResult'; record: TestRecord; comparison: TestComparison; missed: string[]; pace: number | null }
+  | { name: 'testResult'; record: TestRecord; comparison: TestComparison; missed: string[]; pace: number | null; checkup?: CheckupReport | null }
+  | { name: 'grownups' }
   | { name: 'progress'; minutes?: number }
   | { name: 'settings' }
   | { name: 'collection' }
@@ -133,6 +135,7 @@ export function App() {
             <button onClick={() => go({ name: 'collection' })}>{COPY.nav.collection}</button>
             <button onClick={() => go({ name: 'powerUps' })}>{COPY.nav.powerUps}</button>
             <button onClick={() => go({ name: 'progress' })}>{COPY.nav.progress}</button>
+            <button onClick={() => go({ name: 'grownups' })}>{COPY.nav.grownups}</button>
             <button onClick={() => go({ name: 'settings' })}>{COPY.nav.settings}</button>
           </nav>
         )}
@@ -146,7 +149,8 @@ export function App() {
         {screen.name === 'summary' && <Summary {...props} summary={screen.summary} points={screen.points} />}
         {screen.name === 'test' && <TestScreen {...props} minutes={screen.minutes} />}
         {screen.name === 'testStopped' && <TestStopped {...props} minutes={screen.minutes} />}
-        {screen.name === 'testResult' && <TestResult {...props} record={screen.record} comparison={screen.comparison} missed={screen.missed} pace={screen.pace} />}
+        {screen.name === 'testResult' && <TestResult {...props} record={screen.record} comparison={screen.comparison} missed={screen.missed} pace={screen.pace} checkup={screen.checkup ?? null} />}
+        {screen.name === 'grownups' && <GrownUpsPage {...props} />}
         {screen.name === 'progress' && <ProgressPage {...props} initialMinutes={screen.minutes} />}
         {screen.name === 'settings' && <SettingsPage {...props} />}
         {screen.name === 'collection' && <CollectionPage {...props} />}
