@@ -154,6 +154,42 @@ export const CONFIG = {
   testAccuracyTarget: 95,
   /** Rolling average window on the progress chart. */
   chartAverageWindow: 3,
+
+  // --- check-up report (M3, design 2026-11-25). Starting values, tune with real data. ---
+  checkup: {
+    /** Bump when the rules change, so old reports can be told apart. */
+    version: 1,
+    /** A report needs this many correct keys and word joins (pooled over recent tests if needed). */
+    minKeys: 120,
+    minSeams: 25,
+    /** Tests pool into one report only within this many days of the newest. */
+    poolDays: 7,
+    /** "Your pace" is capped here, so a learner slow on every key still shows where the time goes. */
+    paceCapMs: 400,
+    /** A pause inside a word counts as finding the key at or above findAlwaysMs, or at 2x pace and findFloorMs. */
+    findAlwaysMs: 800,
+    findFactor: 2,
+    findFloorMs: 600,
+    /** The next goal is this share of the current value (cut 30%). */
+    goalShare: 0.7,
+    /** Two areas closer than this (s per minute) count as a tie; the more basic one wins. */
+    tieSec: 1,
+    /** Below this accuracy the goal is always wrong keys. */
+    accuracyFloor: 90,
+    /** A goal is not reached if accuracy fell more than this many points since it was set. */
+    accuracyDropMax: 2,
+    /** Changes smaller than this (s per minute) or this share are "About the same". */
+    sameSec: 1.5,
+    sameShare: 0.2,
+    /** Raw pace above this per key: the goal is finding keys. */
+    slowPaceMs: 400,
+    /** Practice this: the focus segment gets up to this share of the round. */
+    focusShare: 0.5,
+    /** Practice this for slow spots or wrong keys: weak chunks weigh this much more. */
+    focusWeakBoost: 1.5,
+    /** Reports kept in the profile. */
+    keepReports: 60,
+  },
 } as const;
 
 export type Config = typeof CONFIG;

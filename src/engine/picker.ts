@@ -2,6 +2,7 @@ import { CONFIG } from './config';
 import type { Item, TrackId } from './content';
 import { ITEM_BY_KEY, STAGES, TRACK_ITEMS, unlockedItems } from './content';
 import type { Profile } from './profile';
+import { followedGoal } from './profile';
 
 export type Rng = () => number;
 
@@ -42,7 +43,11 @@ export function weakItems(p: Profile, tracks: readonly TrackId[]): Item[] {
 export function itemWeight(p: Profile, item: Item, hunt: ReadonlySet<string>): number {
   const r = p.items[item.key];
   let w = 1;
-  if (r?.weak && !r.mastered) w *= CONFIG.weightWeak;
+  if (r?.weak && !r.mastered) {
+    w *= CONFIG.weightWeak;
+    const focus = followedGoal(p)?.area;
+    if (focus === 'slow' || focus === 'wrong') w *= CONFIG.checkup.focusWeakBoost;
+  }
   if ([...item.text].some((c) => hunt.has(c))) w *= CONFIG.weightHunt;
   if (r?.mastered) w *= CONFIG.weightMastered;
   return w;

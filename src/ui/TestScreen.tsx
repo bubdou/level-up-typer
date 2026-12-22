@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { TestRun, compareTest, saveTest } from '../engine';
+import { TestRun, compareTest, huntLetters, saveTest, updateCheckup } from '../engine';
 import { paceChars, usualPace } from '../game';
 import type { ScreenProps } from './App';
 import { COPY, fmtClock } from './copy';
@@ -25,8 +25,9 @@ export function TestScreen({ profile, go, changed, game, minutes }: ScreenProps 
     doneRef.current = true;
     const missed = run.topMissed();
     const record = saveTest(profile, run);
+    const checkup = updateCheckup(profile, huntLetters(profile));
     changed({ now: true });
-    go({ name: 'testResult', record, comparison: compareTest(profile.tests, record), missed, pace });
+    go({ name: 'testResult', record, comparison: compareTest(profile.tests, record), missed, pace, checkup });
   };
 
   useEffect(() => {

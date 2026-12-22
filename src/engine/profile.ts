@@ -1,6 +1,7 @@
 import { CONFIG } from './config';
 import type { StageId, TrackId } from './content';
 import { LETTERS } from './content';
+import type { CheckupState } from './diagnose';
 import { median } from './stats';
 
 export interface Attempt {
@@ -123,6 +124,8 @@ export interface Profile {
   stars: { off: boolean; rounds: { shown: number; caught: number }[] };
   /** Saw the first-run cards (how to sit, home keys, eyes up). */
   seenBasics: boolean;
+  /** Check-up reports and the current goal (M3). Missing on profiles from before M3. */
+  checkup?: CheckupState;
 }
 
 /** Short chunks are easier to join than flow, so their ⚡ rates are kept apart. */
@@ -143,6 +146,7 @@ export function newProfile(now = new Date()): Profile {
     handoff: { chunks: [], flow: [] },
     stars: { off: false, rounds: [] },
     seenBasics: false,
+    checkup: { goal: null, reports: [], follow: false },
     settings: { roundMinutes: CONFIG.defaultRoundMinutes, hints: 'auto', choose: null, keyboardHidden: false },
   };
 }
@@ -225,7 +229,15 @@ export function knownShare(p: Profile): number {
 
 /** Letters for the Keys segment: hunting letters plus the most-missed keys from the last test. */
 export function keysLetters(p: Profile): string[] {
-  return [...new Set([...huntLetters(p), ...p.pendingTestKeys.filter((k) => LETTERS.includes(k))])].sort();
+  const goal = followedGoal(p);
+  const fromGoal = goal?.area === 'finding' ? goal.letters : [];
+  return [...new Set([...huntLetters(p), ...p.pendingTestKeys, ...fromGoal].filter((k) => LETTERS.includes(k)))].sort();
+}
+
+/** The check-up goal, when the learner chose Practice this and has not chosen what to practise by hand. */
+export function followedGoal(p: Profile) {
+  const st = p.checkup;
+  return st?.follow && st.goal && !p.settings.choose ? st.goal : null;
 }
 
 export function addHandoff(p: Profile, kind: HandoffKind, value: boolean) {
