@@ -21,6 +21,8 @@ export interface ItemRecord {
   mastered: boolean;
   /** Missed or slow, and not mastered since. Feeds the weak-chunk list. */
   weak: boolean;
+  /** Review across days: the step in CONFIG.reviewDays and when it is due (ms). Missing when not on the list. */
+  review?: { step: number; due: number };
 }
 
 export interface LetterRecord {

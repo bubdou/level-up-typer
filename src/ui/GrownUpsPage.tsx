@@ -1,5 +1,6 @@
 import type { Area } from '../engine';
-import { AREAS, huntLetters, latestDiagnosis, slowChunks } from '../engine';
+import { useState } from 'react';
+import { AREAS, huntLetters, latestDiagnosis, reviewList, slowChunks } from '../engine';
 import { lastBackupAt } from '../storage/backup';
 import type { ScreenProps } from './App';
 import { MinuteBars } from './Checkup';
@@ -26,6 +27,9 @@ export function GrownUpsPage({ profile, go }: ScreenProps) {
   const hunt = huntLetters(profile);
   const slow = slowChunks(profile);
   const backup = lastBackupAt();
+  const [now] = useState(() => Date.now());
+  const review = reviewList(profile);
+  const dueNow = review.filter((x) => x.due <= now).length;
 
   const where = (a: Area): string => {
     if (!d) return '';
@@ -143,6 +147,21 @@ export function GrownUpsPage({ profile, go }: ScreenProps) {
             {slow.length ? slow.map((c) => <span key={c} className="chip">{c}</span>) : <span className="muted">{COPY.progress.none}</span>}
           </div>
         </div>
+      </div>
+
+      <div>
+        <div className="label">{G.reviewTitle}</div>
+        <p className="note" style={{ margin: '6px 0' }}>{G.reviewNote}</p>
+        <p style={{ margin: '0 0 6px' }} data-testid="gu-review-due">{review.length ? G.reviewDue(dueNow) : G.reviewNone}</p>
+        {review.length > 0 && (
+          <div className="chips" data-testid="gu-review">
+            {review.slice(0, 24).map((x) => (
+              <span key={x.text} className="chip again">
+                {x.text} <small>{x.due <= now ? G.reviewToday : fmtDay(new Date(x.due).toISOString())}</small>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       <div>

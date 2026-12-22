@@ -385,3 +385,4 @@ select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid
 .tnum { font-variant-numeric: tabular-nums; }
 .gu td.where { white-space: normal; color: var(--muted); font-size: 13px; min-width: 220px; }
 @media (max-width: 560px) { .mrow { grid-template-columns: 1fr 52px; } .mrow .mbar { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 640px) { header.app { flex-wrap: wrap; } .links { flex-wrap: wrap; } }

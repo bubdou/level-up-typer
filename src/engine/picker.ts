@@ -82,3 +82,23 @@ export function keysItems(letters: readonly string[]): Item[] {
     .flatMap((s) => TRACK_ITEMS[s.track].filter((i) => i.stage === s.id))
     .filter((i) => i.text.length <= 4 && [...i.text].some((c) => set.has(c)));
 }
+
+/** When a review step is due, counted from `now`. */
+export const reviewDue = (now: number, step: number): number => now + CONFIG.reviewDays[step] * 86_400_000 - CONFIG.reviewSlackMs;
+
+/** Chunks and words due for review across days, most overdue first. */
+export function dueItems(p: Profile, now: number, tracks: readonly TrackId[] = ['chunks', 'words']): Item[] {
+  return Object.entries(p.items)
+    .filter(([, r]) => r.review && r.review.due <= now)
+    .sort((a, b) => a[1].review!.due - b[1].review!.due)
+    .map(([k]) => ITEM_BY_KEY.get(k))
+    .filter((i): i is Item => !!i && tracks.includes(i.track));
+}
+
+/** Everything on the review list with its due time, soonest first (for the grown-ups page). */
+export function reviewList(p: Profile): { text: string; due: number; step: number }[] {
+  return Object.entries(p.items)
+    .filter(([, r]) => r.review)
+    .map(([k, r]) => ({ text: ITEM_BY_KEY.get(k)?.text ?? k.slice(k.indexOf(':') + 1), due: r.review!.due, step: r.review!.step }))
+    .sort((a, b) => a.due - b.due);
+}

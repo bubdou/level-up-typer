@@ -92,6 +92,17 @@ export const CONFIG = {
   /** In the first chunks of each round, this share comes from the weak-chunk list. */
   crossRoundWeakShare: 0.3,
   crossRoundOpeningChunks: 30,
+  /**
+   * Review across days (M3): a chunk or word that had a wrong key or was slow comes back after
+   * these many days; each clean, quick encounter on or after its day moves it to the next step,
+   * and after the last step it leaves the list. A miss starts it over. Mastered items are included,
+   * so they are checked again later.
+   */
+  reviewDays: [1, 3, 7, 14] as const,
+  /** A review is due a few hours early, so "tomorrow" means the next day's practice, not 24 h later. */
+  reviewSlackMs: 6 * 3_600_000,
+  /** At most this many due items per round, mixed into the first chunks (every other chunk). */
+  reviewMaxPerRound: 8,
   /** Per-chunk history kept in storage. */
   itemHistory: 10,
 
