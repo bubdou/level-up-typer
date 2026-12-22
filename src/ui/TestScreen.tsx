@@ -67,7 +67,6 @@ export function TestScreen({ profile, go, changed, game, minutes }: ScreenProps 
     const pos = run.pos;
     if (game.settings.sounds || game.settings.keyClicks) primeSound();
     const res = run.key(e.key, now);
-    if (res === 'wrong' && game.settings.sounds) playSound('wrong');
     if (res === 'correct' && game.settings.keyClicks) playSound('click');
     if (res === 'wrong') setErrAt({ pos, tick: run.errorTick });
     if (run.finished) finish();

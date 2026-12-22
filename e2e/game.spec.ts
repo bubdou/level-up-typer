@@ -257,7 +257,7 @@ async function recordSounds(page: Page) {
 }
 const notes = (page: Page) => page.evaluate(() => (window as unknown as { __notes: number[] }).__notes.splice(0));
 
-test('sounds: a soft tap for a wrong key, no key clicks unless switched on, a chime when a test ends', async ({ page }) => {
+test('sounds: none for a wrong key, no key clicks unless switched on, a chime when a test ends', async ({ page }) => {
   await recordSounds(page);
   await open(page);
   await freezeClock(page);
@@ -267,7 +267,7 @@ test('sounds: a soft tap for a wrong key, no key clicks unless switched on, a ch
   expect(await notes(page)).toEqual([]);
   const next = (await practiceState(page))!.expected;
   await page.keyboard.press(wrongFor(next));
-  expect(await notes(page)).toEqual([220]);
+  expect(await notes(page)).toEqual([]);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 

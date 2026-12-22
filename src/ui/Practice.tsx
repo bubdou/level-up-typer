@@ -157,7 +157,6 @@ export function Practice({
     const before = round.view(now);
     if (game.settings.sounds || game.settings.keyClicks) primeSound();
     const res = round.key(e.key, now);
-    if (res === 'wrong' && game.settings.sounds) playSound('wrong');
     if ((res === 'correct' || res === 'done' || res === 'echo') && game.settings.keyClicks) playSound('click');
     if (res === 'wrong') setErrAt({ tick: before.errorTick + 1, pos: before.pos, seq: before.seq, key: e.key.toLowerCase(), at: now });
     if (res === 'done') {
