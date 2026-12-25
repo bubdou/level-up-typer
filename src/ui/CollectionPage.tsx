@@ -21,8 +21,13 @@ export function Dot({ state, again = false }: { state: DotState; again?: boolean
 }
 
 export function CollectionPage({ profile, go, game }: ScreenProps) {
-  const challenge = (c: { set: CollectionSet; zone: string; number: number }) =>
-    go({ name: 'challenge', challenge: { set: setId(c.set), items: c.set.items.map((i) => i.key), label: COPY.game.setTitle(c.zone, c.number) } });
+  const spec = (c: { set: CollectionSet; zone: string; number: number }) => ({
+    set: setId(c.set),
+    items: c.set.items.map((i) => i.key),
+    label: COPY.game.setTitle(c.zone, c.number),
+  });
+  const challenge = (c: { set: CollectionSet; zone: string; number: number }) => go({ name: 'challenge', challenge: spec(c) });
+  const practice = (c: { set: CollectionSet; zone: string; number: number }) => go({ name: 'practice', oneSet: spec(c) });
   const [openSet, setOpenSet] = useState<string | null>(null);
   useKeydown((e) => {
     if (onControl(e)) return;
@@ -73,7 +78,6 @@ export function CollectionPage({ profile, go, game }: ScreenProps) {
                     aria-label={label}
                     title={label}
                     aria-pressed={id === openSet}
-                    disabled={!s.open}
                     onClick={() => setOpenSet(id === openSet ? null : id)}
                   >
                     {s.items.map((it) => <Dot key={it.key} state={it.state} again={it.again} />)}
@@ -86,7 +90,7 @@ export function CollectionPage({ profile, go, game }: ScreenProps) {
         ))}
         <div className="setdetail" data-testid="set-detail">
           {chosen ? (
-            <SetDetail {...chosen} medal={game.medals[setId(chosen.set)] ?? null} onChallenge={() => challenge(chosen)} />
+            <SetDetail {...chosen} medal={game.medals[setId(chosen.set)] ?? null} onChallenge={() => challenge(chosen)} onPractice={() => practice(chosen)} />
           ) : (
             <span className="note">{COPY.game.pickSet}</span>
           )}
@@ -103,29 +107,37 @@ function SetDetail({
   number,
   medal,
   onChallenge,
+  onPractice,
 }: {
   set: CollectionSet;
   zone: string;
   number: number;
   medal: Medal | null;
   onChallenge: () => void;
+  onPractice: () => void;
 }) {
   const need = challengeNeed(set);
   return (
     <>
       <b>{COPY.game.setTitle(zone, number)}</b>
       <span className="note">
-        {COPY.game.setCount(set.mastered, set.items.length)}
+        {set.open ? COPY.game.setCount(set.mastered, set.items.length) : COPY.game.setOpensAfter}
         {medal && ` · ${COPY.game.bestMedal(COPY.game.medals[medal])}`}
       </span>
       <div className="chips">
         {set.items.map((it) => (
-          <span key={it.key} className={`chip${it.state === 'mastered' ? ' star' : ''}${it.again ? ' again' : ''}`}>
+          <span key={it.key} className={`chip${it.state === 'mastered' ? ' star' : ''}${it.again ? ' again' : ''}${set.open ? '' : ' locked'}`}>
             {it.text}
             {it.again && <small> · {COPY.game.practiceAgain}</small>}
           </span>
         ))}
       </div>
+      {set.open && (
+        <div className="row">
+          <button className="btn" onClick={onPractice} data-testid="practice-set">{COPY.game.practiceSetButton}</button>
+          <span className="note">{COPY.game.practiceSetLead}</span>
+        </div>
+      )}
       {canChallenge(set) ? (
         <div className="row">
           <button className="btn ghost" onClick={onChallenge} data-testid="challenge">{COPY.game.challengeButton}</button>

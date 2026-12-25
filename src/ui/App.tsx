@@ -20,7 +20,7 @@ import { TestScreen, TestStopped } from './TestScreen';
 
 export type Screen =
   | { name: 'home' }
-  | { name: 'practice' }
+  | { name: 'practice'; oneSet?: ChallengeSpec }
   | { name: 'basics' }
   | { name: 'summary'; summary: RoundSummary; points: RoundPoints | null }
   | { name: 'test'; minutes: number }
@@ -34,7 +34,7 @@ export type Screen =
   | { name: 'challenge'; challenge: ChallengeSpec }
   | { name: 'challengeResult'; challenge: ChallengeSpec; summary: RoundSummary; result: ChallengeResult };
 
-/** One Collection set to challenge. */
+/** One Collection set to challenge or practice. */
 export interface ChallengeSpec {
   set: string;
   items: string[];
@@ -144,7 +144,7 @@ export function App() {
         {screen.name === 'home' && <Home {...props} />}
         {/* The first practice starts with the basics cards, once. */}
         {screen.name === 'practice' && !profile.seenBasics && !skipBasics() && <Basics {...props} then="practice" />}
-        {screen.name === 'practice' && (profile.seenBasics || skipBasics()) && <Practice {...props} look={look} />}
+        {screen.name === 'practice' && (profile.seenBasics || skipBasics()) && <Practice {...props} look={look} oneSet={screen.oneSet} />}
         {screen.name === 'basics' && <Basics {...props} then="home" />}
         {screen.name === 'summary' && <Summary {...props} summary={screen.summary} points={screen.points} />}
         {screen.name === 'test' && <TestScreen {...props} minutes={screen.minutes} />}

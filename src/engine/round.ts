@@ -93,7 +93,7 @@ export interface RoundOptions {
   /** Wall clock for dates and round ids. */
   wallClock?: () => number;
   onEvent?: (e: ChunkEvent) => void;
-  /** Use a fixed plan instead of planRound (tests, and set challenges via planChallenge). */
+  /** Use a fixed plan instead of planRound (tests, set challenges via planChallenge, one set via planOneSet). */
   segments?: Segment[];
 }
 
@@ -528,7 +528,7 @@ export class Round {
   private configureGenerator(seg: Segment) {
     if (seg.kind === 'keys') return this.useKeys(seg);
     if (seg.kind === 'joins') return this.useJoins();
-    if (seg.kind === 'set') {
+    if (seg.kind === 'set' || seg.kind === 'oneSet') {
       const pool = (seg.items ?? []).map((k) => ITEM_BY_KEY.get(k)).filter((i): i is Item => !!i);
       return pool[0]?.track === 'flow' ? this.useFlowItems(pool) : this.useChunkPool(() => pool, false);
     }
