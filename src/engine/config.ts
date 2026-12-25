@@ -173,6 +173,8 @@ export const CONFIG = {
   // --- set challenge (M2b) ---
   /** A set challenge mixes one set's 10 items for this long. */
   challengeMs: 45_000,
+  /** Practice one set from the Collection page: a short normal round with only that set's items. */
+  oneSetMs: 120_000,
 
   // --- test ---
   testDurations: [1, 3] as const,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RoundView } from '../engine';
-import { CONFIG, Round, keyboardLevel, keysLetters, letterState, planChallenge } from '../engine';
+import { CONFIG, Round, keyboardLevel, keysLetters, letterState, planChallenge, planOneSet } from '../engine';
 import type { Bubble, LookId } from '../game';
 import { GAME_CONFIG, RoundScorer, finishChallenge, finishRound, hasPowerUp } from '../game';
 import type { ChallengeSpec, ScreenProps } from './App';
@@ -20,7 +20,10 @@ const bubbleText = (b: Bubble) =>
       ? COPY.game.shieldKept
       : COPY.game.levelUp(b.level, b.unlocks.length ? b.unlocks.map(unlockName).join(', ') : null);
 
-/** Today's round, or a set challenge when `challenge` is given (same screen, same rules). */
+/**
+ * Today's round, a set challenge when `challenge` is given, or a short normal round of one Collection
+ * set when `oneSet` is given (same screen, same rules).
+ */
 export function Practice({
   profile,
   go,
@@ -30,7 +33,8 @@ export function Practice({
   updateGame,
   look,
   challenge,
-}: ScreenProps & { look: LookId; challenge?: ChallengeSpec }) {
+  oneSet,
+}: ScreenProps & { look: LookId; challenge?: ChallengeSpec; oneSet?: ChallengeSpec }) {
   const s = profile.settings;
   // The scorer only listens to the engine's events; it never changes the round.
   const [scorer] = useState(() => new RoundScorer(game.xp, game.everMastered));
@@ -40,7 +44,7 @@ export function Practice({
         minutes: roundMinutesOverride() ?? s.roundMinutes,
         choose: s.choose,
         now: performance.now(),
-        segments: challenge ? planChallenge(challenge.items) : undefined,
+        segments: challenge ? planChallenge(challenge.items) : oneSet ? planOneSet(oneSet.items) : undefined,
         onEvent: (e) => scorer.onEvent(e),
       }),
   );
@@ -192,7 +196,11 @@ export function Practice({
   const kbLine = hidden ? '' : err ? wrongLine(err.key, v.expected) : lit ? fingerLine(lit) : '';
   const segLabel = (i: number) => {
     const seg = v.segments[i];
-    return seg.kind === 'chosen' ? COPY.stages[seg.stage!] : seg.kind === 'set' ? COPY.game.challengeTitle(challenge?.label ?? '') : COPY.segments[seg.kind];
+    return seg.kind === 'chosen' ? COPY.stages[seg.stage!] : seg.kind === 'set'
+        ? COPY.game.challengeTitle(challenge?.label ?? '')
+        : seg.kind === 'oneSet'
+          ? (oneSet?.label ?? COPY.segments.oneSet)
+          : COPY.segments[seg.kind];
   };
 
   const chars = [...v.text].map((ch, i) => {

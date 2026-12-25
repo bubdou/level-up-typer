@@ -4,20 +4,28 @@ import type { Profile } from './profile';
 import { followedGoal, keysLetters } from './profile';
 import { joinPool } from './joins';
 
-export type SegmentKind = 'keys' | 'chunks' | 'joins' | 'flow' | 'chosen' | 'set';
+export type SegmentKind = 'keys' | 'chunks' | 'joins' | 'flow' | 'chosen' | 'set' | 'oneSet';
 
 export interface Segment {
   kind: SegmentKind;
   ms: number;
   /** Only for 'chosen'. */
   stage?: StageId;
-  /** Only for 'set': the item keys of one batch, for a set challenge. */
+  /** Only for 'set' and 'oneSet': the item keys of one Collection set. */
   items?: string[];
 }
 
 /** A set challenge: one segment that only uses the given items. */
 export function planChallenge(itemKeys: readonly string[]): Segment[] {
   return [{ kind: 'set', ms: CONFIG.challengeMs, items: [...itemKeys] }];
+}
+
+/**
+ * Practice one Collection set (picked on the Collection page): one segment with only that set's
+ * items. Unlike a challenge it is a normal round: stored, counts for mastery, the week and XP.
+ */
+export function planOneSet(itemKeys: readonly string[]): Segment[] {
+  return [{ kind: 'oneSet', ms: CONFIG.oneSetMs, items: [...itemKeys] }];
 }
 
 /**

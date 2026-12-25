@@ -22,6 +22,7 @@ import {
   measureChunk,
   newProfile,
   planChallenge,
+  planOneSet,
   planRound,
   recordStars,
   saveTest,
@@ -483,6 +484,28 @@ describe('fields for the game layer (M2)', () => {
     const s = r.finish()!;
     expect(s.huntLettersAtStart).toEqual(['q']);
     expect(s.huntLetters).toEqual([]);
+  });
+});
+
+describe('practice one set (Collection)', () => {
+  const set = TRACK_ITEMS.chunks.slice(0, 10).map((i) => i.key);
+
+  it('only uses the set, runs 2 min, and is stored as a normal round', () => {
+    const p = newProfile();
+    const r = new Round(p, { minutes: 7, now: 0, rng: seeded(4), segments: planOneSet(set) });
+    expect(r.limitMs).toBe(120_000);
+    expect(r.challenge).toBe(false);
+    const texts = new Set(TRACK_ITEMS.chunks.slice(0, 10).map((i) => i.text));
+    let t = 0;
+    for (let i = 0; i < 2000 && !r.isFinished; i++) {
+      expect(texts.has(r.view(t).text)).toBe(true);
+      t = typeCurrent(r, t, { start: 200, gap: 120 });
+      r.tick(t);
+    }
+    const s = r.finish()!;
+    expect(s.kind).toBe('round');
+    expect(s.segments).toEqual(['oneSet']);
+    expect(p.rounds).toHaveLength(1);
   });
 });
 

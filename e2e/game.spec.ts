@@ -99,10 +99,22 @@ test('the Collection and Power-ups pages', async ({ page }) => {
   }
   await expect(c.locator('svg.dot')).toHaveCount(476 + 4);
   // one open set per track at the start
-  await expect(c.locator('.cset:not(:disabled)')).toHaveCount(3);
-  await c.locator('.cset:not(:disabled)').first().click();
+  await expect(c.locator('.cset:not(.lockedset)')).toHaveCount(3);
+  // a locked set still answers a click: it says how it opens, and offers no practice
+  await c.locator('.cset.lockedset').first().click();
+  await expect(page.getByTestId('set-detail')).toContainText('Master 8 in the set before it');
+  await expect(page.getByTestId('practice-set')).toHaveCount(0);
+  await c.locator('.cset:not(.lockedset)').first().click();
   await expect(page.getByTestId('set-detail').locator('.chip')).toHaveCount(10);
   await expect(page.getByTestId('set-detail')).toContainText('Letter pairs, set 1');
+  // an open set can be practised on its own: a short round with only its items
+  const pairs = await page.getByTestId('set-detail').locator('.chip').allInnerTexts();
+  await page.getByTestId('practice-set').click();
+  await expect(page.getByTestId('practice')).toBeVisible();
+  await expect(page.getByTestId('practice')).toContainText('Letter pairs, set 1');
+  const st = await practiceState(page);
+  expect(pairs.some((t) => t.startsWith(st!.expected))).toBe(true);
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
 
   await page.getByRole('button', { name: 'Power-ups', exact: true }).click();
   await expect(page.getByText('Nothing to click here. Each power-up turns on by itself when you reach its level, and works while you practice. None of them skip a fix.')).toBeVisible();

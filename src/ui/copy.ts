@@ -38,7 +38,7 @@ export const COPY = {
     sentences: 'Sentences',
   } as Record<string, string>,
 
-  segments: { keys: 'Keys', chunks: 'Chunks', joins: 'Join words', flow: 'Flow', set: 'Challenge' } as Record<string, string>,
+  segments: { keys: 'Keys', chunks: 'Chunks', joins: 'Join words', flow: 'Flow', set: 'Challenge', oneSet: 'One set' } as Record<string, string>,
 
   practice: {
     keysTitle: 'Keys: find these keys',
@@ -366,6 +366,9 @@ export const COPY = {
     setTitle: (zone: string, n: number) => `${zone}, set ${n}`,
     setCount: (n: number, size: number) => `${n} of ${size} mastered`,
     setLocked: 'This set opens later.',
+    setOpensAfter: 'Not open yet. Master 8 in the set before it, and this one opens.',
+    practiceSetButton: 'Practice this set',
+    practiceSetLead: '2 minutes with only these.',
     setComplete: 'Set complete. A new set is open.',
     pickSet: 'Pick a set to see what is in it.',
     // set challenge (M2b)
