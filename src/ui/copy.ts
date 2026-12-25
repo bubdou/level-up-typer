@@ -38,12 +38,13 @@ export const COPY = {
     sentences: 'Sentences',
   } as Record<string, string>,
 
-  segments: { keys: 'Keys', chunks: 'Chunks', flow: 'Flow', set: 'Challenge' } as Record<string, string>,
+  segments: { keys: 'Keys', chunks: 'Chunks', joins: 'Join words', flow: 'Flow', set: 'Challenge' } as Record<string, string>,
 
   practice: {
     keysTitle: 'Keys: find these keys',
     keysTip: 'Eyes up. Use the keyboard on screen.',
     readIt: 'Read it, then type it in one go.',
+    joinsTip: 'Two words, one go. Keep going through the space.',
     fingers: 'Pointer fingers on the bumps of F and J.',
     repairTitle: 'Again! 3 clean in a row',
     // Why this chunk is back, so a fixed-up key does not feel like being sent back for nothing.
@@ -116,6 +117,7 @@ export const COPY = {
     keysLookedFor: 'Keys you looked for',
     noKeys: 'None. Great!',
     handoffs: (n: number, m: number) => `⚡ No-stop starts: ${n} of ${m}`,
+    joins: (n: number, m: number) => `⚡ Smooth joins: ${n} of ${m}`,
     stars: (n: number, m: number) => `★ Stars caught: ${n} of ${m}`,
     starsOff: 'Your eyes stay on the screen. Stars are off now.',
     done: 'Done',
@@ -235,6 +237,11 @@ export const COPY = {
     historyTitle: 'Check-up history',
     historyCols: ['Date', 'wpm', 'Accuracy', 'Finding', 'Between', 'Slow spots', 'Wrong', 'Goal', 'Result'],
     outcome: { first: 'start', reached: 'reached', smaller: 'smaller', same: 'same', bigger: 'bigger' } as Record<string, string>,
+    joinsTitle: 'Word joins to practice',
+    joinsNote: 'Two words where a stop came at the space, though both words went fine. They come back as two-word cards in Join words until the join is smooth in 2 rounds.',
+    joinsNone: 'No stops between words found yet. They show up after Flow practice.',
+    joinsJoined: (n: number) => `${n} ${n === 1 ? 'pair' : 'pairs'} joined so far.`,
+    joinsCard: (stops: number, rounds: number, need: number) => `${stops} ${stops === 1 ? 'stop' : 'stops'} · smooth ${rounds} of ${need}`,
     reviewTitle: 'Coming back on later days',
     reviewNote: 'Chunks and words with a wrong key or a slow start come back after 1, 3, 7 and 14 days. Each clean, quick try moves them on.',
     reviewDue: (n: number) => (n === 0 ? 'Nothing due today.' : `${n} due today. They come first in the next round.`),

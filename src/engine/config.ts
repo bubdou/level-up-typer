@@ -148,6 +148,28 @@ export const CONFIG = {
   /** "Two stars flew away" shows this long (typing time). */
   starWarnMs: 3000,
 
+  // --- two-word cards: practise the stop between words (2026-12, check-up design step 2) ---
+  // Starting values, tune with real data. A "join" is the time from the last letter of one word to
+  // the first letter of the next (two key intervals: into the space and out of it).
+  joins: {
+    /** A join is a stop when it is at least this many times two keys at your pace, and at least joinFloorMs. */
+    slowFactor: 2,
+    floorMs: 900,
+    /** A join is smooth (⚡ on a card) when it is at most this many times two keys at your pace. */
+    smoothFactor: 1.5,
+    /** A pair is joined (leaves the cards) after smooth joins in this many different rounds, the last one smooth. */
+    roundsToJoin: 2,
+    /** At most this many pairs wait as cards; the oldest stop drops off first. */
+    maxCards: 12,
+    /** The Join words segment runs only with at least this many cards. */
+    minCards: 3,
+    /** Its share of the round after the Keys warm-up, and its longest length. */
+    share: 0.15,
+    maxMs: 60_000,
+    /** Practice this (stops between words): this share of the goal's time goes to cards, the rest to Flow. */
+    focusShare: 0.5,
+  },
+
   // --- set challenge (M2b) ---
   /** A set challenge mixes one set's 10 items for this long. */
   challengeMs: 45_000,

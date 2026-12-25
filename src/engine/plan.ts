@@ -2,8 +2,9 @@ import { CONFIG } from './config';
 import type { StageId } from './content';
 import type { Profile } from './profile';
 import { followedGoal, keysLetters } from './profile';
+import { joinPool } from './joins';
 
-export type SegmentKind = 'keys' | 'chunks' | 'flow' | 'chosen' | 'set';
+export type SegmentKind = 'keys' | 'chunks' | 'joins' | 'flow' | 'chosen' | 'set';
 
 export interface Segment {
   kind: SegmentKind;
@@ -20,10 +21,12 @@ export function planChallenge(itemKeys: readonly string[]): Segment[] {
 }
 
 /**
- * Today's round: Keys (only when there are keys to find, ~20 s per letter, max 2 min),
- * then the remaining time split about 2:1 between Chunks and Flow.
+ * Today's round: Keys (only when there are keys to find, ~20 s per letter, max 2 min), then Chunks,
+ * Join words (two-word cards, only with enough cards: ~15% of the rest, max 1 min), then Flow, the
+ * remaining time split about 2:1 between Chunks and Flow.
  * A manual choice replaces all of it with one segment. Practice this (a check-up goal) moves time
- * toward the goal: finding keys gets a longer Keys segment, between words a longer Flow segment.
+ * toward the goal: finding keys gets a longer Keys segment; stops between words gets up to half the
+ * round, shared by Join words and Flow.
  */
 export function planRound(p: Profile, minutes: number, choose: StageId | null = null): Segment[] {
   const total = Math.round(minutes * 60_000);
@@ -35,10 +38,22 @@ export function planRound(p: Profile, minutes: number, choose: StageId | null = 
   const keysMax = focus === 'finding' ? Math.max(CONFIG.keysMaxMs, half) : CONFIG.keysMaxMs;
   const keys = n > 0 ? Math.min(n * CONFIG.keysMsPerLetter * (focus === 'finding' ? 2 : 1), keysMax, total) : 0;
   const rest = total - keys;
-  const chunks = focus === 'seams' ? Math.max(0, rest - Math.min(half, rest)) : Math.round(rest * CONFIG.chunksShare);
+  const J = CONFIG.joins;
+  const cards = joinPool(p).length >= J.minCards;
+  let chunks: number;
+  let joins: number;
+  if (focus === 'seams') {
+    const goal = Math.min(half, rest);
+    joins = cards ? Math.round(goal * J.focusShare) : 0;
+    chunks = Math.max(0, rest - goal);
+  } else {
+    joins = cards ? Math.min(J.maxMs, Math.round(rest * J.share)) : 0;
+    chunks = Math.round((rest - joins) * CONFIG.chunksShare);
+  }
   const segs: Segment[] = [];
   if (keys > 0) segs.push({ kind: 'keys', ms: keys });
   segs.push({ kind: 'chunks', ms: chunks });
-  segs.push({ kind: 'flow', ms: rest - chunks });
+  if (joins > 0) segs.push({ kind: 'joins', ms: joins });
+  segs.push({ kind: 'flow', ms: rest - chunks - joins });
   return segs.filter((s) => s.ms > 0);
 }

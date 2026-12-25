@@ -215,7 +215,9 @@ export function Practice({
     : v.chunkInSegment === 0 && !v.repair
       ? v.mode === 'keys'
         ? COPY.practice.keysTip
-        : COPY.practice.readIt
+        : v.mode === 'joins'
+          ? COPY.practice.joinsTip
+          : COPY.practice.readIt
       : '';
   const toast = v.toast ? (v.toast.kind === 'fixed' ? COPY.game.fixedPoints(scorer.lastFixedXp) : COPY.practice.giveUp) : null;
   const level = scorer.level;
@@ -335,6 +337,7 @@ export function Practice({
                   next={v.next}
                   cue={v.cue}
                   keys={v.mode === 'keys'}
+                  joins={v.mode === 'joins'}
                   pop={showPop}
                 />
               </>

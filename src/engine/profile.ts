@@ -2,6 +2,7 @@ import { CONFIG } from './config';
 import type { StageId, TrackId } from './content';
 import { LETTERS } from './content';
 import type { CheckupState } from './diagnose';
+import type { JoinRecord } from './joins';
 import { median } from './stats';
 
 export interface Attempt {
@@ -59,6 +60,9 @@ export interface RoundSummary {
   starsCaught?: number;
   /** This round turned stars off for good. */
   starsTurnedOff?: boolean;
+  /** Two-word cards: cards with a smooth join (⚡), and cards judged. Missing on older rounds. */
+  joinsSmooth?: number;
+  joinsJudged?: number;
 }
 
 export interface TestRecord {
@@ -128,6 +132,8 @@ export interface Profile {
   seenBasics: boolean;
   /** Check-up reports and the current goal (M3). Missing on profiles from before M3. */
   checkup?: CheckupState;
+  /** Joins between words, keyed "word word" (two-word cards). Missing on older profiles. */
+  joins?: Record<string, JoinRecord>;
 }
 
 /** Short chunks are easier to join than flow, so their ⚡ rates are kept apart. */
@@ -149,6 +155,7 @@ export function newProfile(now = new Date()): Profile {
     stars: { off: false, rounds: [] },
     seenBasics: false,
     checkup: { goal: null, reports: [], follow: false },
+    joins: {},
     settings: { roundMinutes: CONFIG.defaultRoundMinutes, hints: 'auto', choose: null, keyboardHidden: false },
   };
 }

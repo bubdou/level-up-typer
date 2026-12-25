@@ -72,6 +72,9 @@ export function Summary({ profile, go, summary, points, game }: ScreenProps & { 
       {!!summary.handoffJudged && (
         <div className="handoffline" data-testid="handoffs">{COPY.summary.handoffs(summary.handoffs ?? 0, summary.handoffJudged)}</div>
       )}
+      {!!summary.joinsJudged && (
+        <div className="handoffline" data-testid="joins">{COPY.summary.joins(summary.joinsSmooth ?? 0, summary.joinsJudged)}</div>
+      )}
       {!!summary.starsShown && (
         <div className="starline" data-testid="stars">
           {COPY.summary.stars(summary.starsCaught ?? 0, summary.starsShown)}
